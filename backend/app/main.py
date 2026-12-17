@@ -13,9 +13,9 @@ from app.routes.simulation import SimState
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS_DIR = os.path.join(BASE_DIR, "models")
 DATASET_PATH = os.path.join(BASE_DIR, "data", "sample_training_data.csv")
-DB_PATH = os.path.join(BASE_DIR, "mailguard.db")
+DB_PATH = os.path.join(BASE_DIR, "suraksha.db")
 
-app = FastAPI(title="MailGuard AI")
+app = FastAPI(title="Suraksha")
 
 app.add_middleware(
     CORSMiddleware,
@@ -46,4 +46,4 @@ app.include_router(simulation.router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "product": "MailGuard AI"}
+    return {"status": "ok", "product": "Suraksha"}

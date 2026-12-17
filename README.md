@@ -1,6 +1,6 @@
-# MailGuard AI — Explainable Phishing and Spam Detection
+# Suraksha — Explainable Phishing and Spam Detection
 
-A zero-budget, fully local email security MVP. Paste an email in, and MailGuard AI
+A zero-budget, fully local email security MVP. Paste an email in, and Suraksha
 classifies it (Safe / Suspicious / Phishing / Spam), scores its risk 0–100,
 detects urgency independently of risk, explains every decision in plain
 English, and decides how it should be surfaced (immediate security alert,

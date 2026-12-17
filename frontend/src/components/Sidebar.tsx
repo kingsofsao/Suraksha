@@ -16,7 +16,7 @@ export default function Sidebar() {
     <aside className="w-64 shrink-0 h-screen sticky top-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col">
       <div className="flex items-center gap-2 px-5 py-5 border-b border-slate-200 dark:border-slate-800">
         <ShieldCheck className="text-indigo-600 dark:text-indigo-400" size={26} />
-        <span className="font-bold text-lg text-slate-900 dark:text-slate-100">MailGuard AI</span>
+        <span className="font-bold text-lg text-slate-900 dark:text-slate-100">Suraksha</span>
       </div>
       <nav className="flex-1 px-3 py-4 space-y-1">
         {links.map(({ to, label, icon: Icon, end }) => (

@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS emails (
 """
 
 
-def get_connection(db_path: str = "mailguard.db") -> sqlite3.Connection:
+def get_connection(db_path: str = "suraksha.db") -> sqlite3.Connection:
     conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
