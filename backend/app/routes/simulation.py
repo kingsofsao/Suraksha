@@ -30,16 +30,16 @@ async def _loop(app, interval_seconds: int):
 
 
 @router.post("/start")
-def start_simulation(payload: SimulationStartIn, request: Request):
+async def start_simulation(payload: SimulationStartIn, request: Request):
     sim = request.app.state.sim_state
     if sim.task is not None and not sim.task.done():
         raise HTTPException(status_code=409, detail="Simulation already running")
-    sim.task = asyncio.ensure_future(_loop(request.app, payload.interval_seconds))
+    sim.task = asyncio.create_task(_loop(request.app, payload.interval_seconds))
     return {"running": True}
 
 
 @router.post("/stop")
-def stop_simulation(request: Request):
+async def stop_simulation(request: Request):
     sim = request.app.state.sim_state
     if sim.task is None or sim.task.done():
         raise HTTPException(status_code=409, detail="Simulation is not running")
