@@ -3,7 +3,7 @@
 pipeline never needs to know where a message came from."""
 from dataclasses import dataclass, field
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 @dataclass
@@ -16,9 +16,9 @@ class IngestedMessage:
 
 
 class ManualEmailIn(BaseModel):
-    sender: str
-    subject: str
-    body: str
+    sender: str = Field(min_length=1, max_length=320)
+    subject: str = Field(default="", max_length=500)
+    body: str = Field(min_length=1, max_length=20_000)
 
 
 class EmailRecord(BaseModel):

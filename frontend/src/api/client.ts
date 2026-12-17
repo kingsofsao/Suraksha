@@ -14,10 +14,13 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function getEmails(filters: { label?: string; urgency?: string; limit?: number } = {}) {
+export function getEmails(
+  filters: { label?: string; urgency?: string; search?: string; limit?: number } = {}
+) {
   const params = new URLSearchParams();
   if (filters.label) params.set("label", filters.label);
   if (filters.urgency) params.set("urgency", filters.urgency);
+  if (filters.search) params.set("search", filters.search);
   if (filters.limit) params.set("limit", String(filters.limit));
   const qs = params.toString();
   return request<EmailRecord[]>(`/api/emails${qs ? `?${qs}` : ""}`);

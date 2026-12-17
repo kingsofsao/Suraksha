@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,18 +16,9 @@ MODELS_DIR = os.path.join(BASE_DIR, "models")
 DATASET_PATH = os.path.join(BASE_DIR, "data", "sample_training_data.csv")
 DB_PATH = os.path.join(BASE_DIR, "suraksha.db")
 
-app = FastAPI(title="Suraksha")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.on_event("startup")
-def on_startup():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     conn = get_connection(DB_PATH)
     init_db(conn)
 
@@ -37,7 +29,17 @@ def on_startup():
     classifier = Classifier(MODELS_DIR)
     app.state.pipeline = ProcessingPipeline(conn, classifier)
     app.state.sim_state = SimState()
+    yield
 
+
+app = FastAPI(title="Suraksha", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(emails.router)
 app.include_router(analytics.router)

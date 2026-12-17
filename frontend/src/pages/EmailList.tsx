@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getEmails } from "../api/client";
 import { usePolling } from "../hooks/usePolling";
 import type { EmailRecord } from "../types";
@@ -14,12 +14,13 @@ export default function EmailList({ title, fixedLabel, fixedUrgency }: Props) {
   const [emails, setEmails] = useState<EmailRecord[]>([]);
   const [urgencyFilter, setUrgencyFilter] = useState<string>("");
   const [labelFilter, setLabelFilter] = useState<string>("");
+  const [search, setSearch] = useState<string>("");
 
   const refresh = async () => {
     if (fixedUrgency) {
       const [urgent, critical] = await Promise.all([
-        getEmails({ urgency: "Urgent", limit: 100 }),
-        getEmails({ urgency: "Critical", limit: 100 }),
+        getEmails({ urgency: "Urgent", search: search || undefined, limit: 100 }),
+        getEmails({ urgency: "Critical", search: search || undefined, limit: 100 }),
       ]);
       const merged = [...urgent, ...critical].sort((a, b) => b.id - a.id);
       setEmails(merged);
@@ -28,19 +29,31 @@ export default function EmailList({ title, fixedLabel, fixedUrgency }: Props) {
     const data = await getEmails({
       label: fixedLabel || labelFilter || undefined,
       urgency: urgencyFilter || undefined,
+      search: search || undefined,
       limit: 100,
     });
     setEmails(data);
   };
 
   usePolling(refresh, 4000);
+  useEffect(() => {
+    refresh();
+  }, [search, labelFilter, urgencyFilter]);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{title}</h1>
-        {!fixedLabel && !fixedUrgency && (
-          <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          <input
+            type="text"
+            placeholder="Search sender or subject..."
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent text-sm px-2 py-1"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {!fixedLabel && !fixedUrgency && (
+            <>
             <select
               className="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent text-sm px-2 py-1"
               value={labelFilter}
@@ -62,8 +75,9 @@ export default function EmailList({ title, fixedLabel, fixedUrgency }: Props) {
               <option value="Urgent">Urgent</option>
               <option value="Normal">Normal</option>
             </select>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
       <div className="space-y-3">
         {emails.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No emails found.</p>}

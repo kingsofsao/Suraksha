@@ -6,32 +6,37 @@ detects urgency independently of risk, explains every decision in plain
 English, and decides how it should be surfaced (immediate security alert,
 warning, priority, normal inbox, or spam folder).
 
-This is the foundational MVP per the product plan: manual email input works end
-to end now; Gmail OAuth integration, DistilBERT/SHAP, adversarial testing, and
-feedback-driven retraining are documented future upgrades (see **Scope and
-what's deferred** below), not missing features of this phase.
+This started as a foundational MVP and is now in **Phase 2A (Foundation
+hardening)** of incremental improvement: manual email input works end to end;
+Gmail OAuth integration, DistilBERT/SHAP, multi-user auth, and PWA support
+remain documented future upgrades (see **Scope and what's deferred** below),
+not missing features of the current phase.
 
 ## What's implemented
 
 - **Email input:** paste sender/subject/body, or load 14 bundled sample emails, via the Dashboard's Email Security Scanner.
 - **Classification:** TF-IDF + Logistic Regression baseline, trained on a bundled synthetic dataset, predicting two independent dimensions — `label` (Safe/Suspicious/Phishing/Spam) and `urgency` (Critical/Urgent/Normal) — so a legitimate email can be urgent and a phishing email can fake urgency without those signals being conflated.
-- **Rule-based multi-layer threat detection:** phishing-language phrases, raw-IP URLs, suspicious/look-alike sender domains, and promotional-language detection, combined with the ML prediction (rules can override a low-confidence ML call, and the override is recorded in the explanation).
+- **Rule-based multi-layer threat detection:** phishing-language phrases, business-email-compromise/gift-card/wire-fraud language, raw-IP URLs, shortened URLs, suspicious/look-alike sender domains, brand-name-vs-sender-domain mismatch (impersonation), and promotional-language detection — combined with the ML prediction (rules can override a low-confidence ML call, and the override is recorded in the explanation).
 - **Risk scoring:** 0–100 score with configurable thresholds (0–24 Low, 25–49 Moderate, 50–74 High, 75–100 Critical) — explicitly *not* a calibrated probability.
 - **Explainable AI:** every analysed email stores its reasons, suspicious indicators, and a recommended action, visible on the Email Analysis Details page.
 - **Notification decision engine:** an explicit, inspectable rule table (not a black box) deciding security_alert / warning / priority / normal / spam_folder for every message, with the exact reason recorded.
-- **Dashboard & views:** Dashboard, All Emails, Phishing Detection, Spam Detection, Urgent Emails, Email Analysis Details, AI Analytics (including live model precision/recall/F1/confusion matrix), Settings (light/dark theme).
+- **Dashboard & views:** Dashboard, All Emails (with sender/subject search + label/urgency filters), Phishing Detection, Spam Detection, Urgent Emails, Email Analysis Details, AI Analytics (including live model precision/recall/F1/confusion matrix), Settings (light/dark theme).
 - **Live simulation:** generates a new synthetic email every few seconds and runs it through the real pipeline, visible in the UI without a manual refresh.
 - **Feedback:** mark any analysed email's classification as wrong (Safe/Suspicious/Phishing/Spam) — recorded for future model retraining.
 - **Evaluation, never fabricated:** `python -m app.ml.train` trains on an 80/20 held-out split and prints/saves real precision, recall, F1, and a confusion matrix per dimension.
+- **Input validation and basic rate limiting:** the manual-submission endpoint rejects empty/oversized payloads (pydantic field constraints) and caps requests per client IP (30/minute, in-memory) to blunt naive abuse.
 - **Modular architecture:** ingestion adapters (`manual`, `sample`, `simulated`) share one interface (`IngestionAdapter.fetch() -> list[IngestedMessage]`), so a future `GmailAdapter`/`OutlookAdapter` plugs in without touching classification, risk scoring, or notification logic.
 
-## Scope and what's deferred (by design, per the phased MVP plan)
+## Scope and what's deferred (by design, incremental build)
 
 - **Gmail OAuth / inbox sync** — not implemented. `backend/app/ingestion/gmail.py` documents the adapter seam and raises `NotImplementedError` with instructions.
-- **PostgreSQL + SQLAlchemy + Docker** — the spec's long-term stack calls for these; this MVP uses SQLite via the Python standard library instead, so the whole app runs with zero extra services (no Docker daemon, no Postgres install) while keeping the same zero-budget goal. Swapping in SQLAlchemy+Postgres later only touches `backend/app/database.py`.
+- **Multi-user auth / per-user data isolation** — not implemented; this is a single-user local prototype. Needed before any shared or hosted deployment.
+- **PostgreSQL + SQLAlchemy + Docker** — this build uses SQLite via the Python standard library instead, so the whole app runs with zero extra services (no Docker daemon, no Postgres install) while keeping the zero-budget goal. Swapping in SQLAlchemy+Postgres later only touches `backend/app/database.py`.
 - **shadcn/ui** — the UI uses plain Tailwind-styled components instead, to keep the build fast; the component boundaries (`EmailCard`, `RiskBadge`, etc.) make a later shadcn/ui swap localized.
-- **DistilBERT, SHAP, PWA, adversarial testing, model comparison** — explicitly Phase 3/4 (Priority 3/4) features in the product plan; not needed for a working, demonstrable baseline.
-- **Email summarisation / suggested response** — deferred; not required for the MVP's core workflow (classify → score → explain → notify).
+- **DistilBERT, SHAP, model comparison/versioning, adversarial testing** — advanced ML features from the long-term vision; the current TF-IDF+LogisticRegression baseline is real and evaluated, not a placeholder.
+- **PWA / push notifications, attachment scanning, homograph/Unicode domain detection, reply-to mismatch detection** — not implemented; the data model has no attachment or reply-to fields yet, and these need either a real mail source (Gmail) or deliberate scope expansion.
+- **Email summarisation / suggested response / deadline-extraction** — deferred; not required for the current core workflow (classify → score → explain → notify).
+- **Rate limiting** is in-memory and per-process — fine for a single local instance, not for a multi-worker or load-balanced deployment.
 
 ## Zero-budget statement
 
@@ -103,7 +108,7 @@ venv\Scripts\activate
 python -m pytest -v
 ```
 
-25 tests cover the dataset loader, rule-based heuristics, the combined classifier, risk scoring (including an exhaustive 0–100 range check), the notification decision table, the end-to-end pipeline, and the simulation start/stop API.
+33 tests cover the dataset loader, rule-based heuristics (including BEC/gift-card and brand-mismatch detection), the combined classifier, risk scoring (including an exhaustive 0–100 range check), the notification decision table, the end-to-end pipeline, the simulation start/stop API, and input validation/rate limiting on the submission endpoint.
 
 ## Architecture
 
@@ -130,7 +135,7 @@ backend/
     engine/        risk scoring, notification decisions, pipeline orchestration
     routes/        FastAPI endpoints (emails, analytics, simulation)
   data/            bundled synthetic training data + sample emails
-  tests/           pytest suite (25 tests)
+  tests/           pytest suite (33 tests)
 frontend/
   src/
     api/           typed fetch client

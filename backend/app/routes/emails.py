@@ -1,15 +1,16 @@
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.engine.pipeline import EmptyMessageError
 from app.ingestion.manual import ManualAdapter
 from app.ingestion.sample import SampleAdapter
 from app.models import ManualEmailIn, EmailRecord, FeedbackIn
+from app.security import rate_limit
 from app.serializers import row_to_record
 
 router = APIRouter(prefix="/api/emails", tags=["emails"])
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(rate_limit)])
 def submit_email(payload: ManualEmailIn, request: Request):
     pipeline = request.app.state.pipeline
     try:
@@ -36,7 +37,13 @@ def submit_sample_emails(request: Request):
 
 
 @router.get("", response_model=list[EmailRecord])
-def list_emails(request: Request, label: str | None = None, urgency: str | None = None, limit: int = 100):
+def list_emails(
+    request: Request,
+    label: str | None = None,
+    urgency: str | None = None,
+    search: str | None = None,
+    limit: int = 100,
+):
     conn = request.app.state.pipeline.conn
     query = "SELECT * FROM emails WHERE 1=1"
     params: list = []
@@ -46,6 +53,10 @@ def list_emails(request: Request, label: str | None = None, urgency: str | None 
     if urgency:
         query += " AND urgency = ?"
         params.append(urgency)
+    if search:
+        query += " AND (sender LIKE ? OR subject LIKE ?)"
+        like = f"%{search}%"
+        params.extend([like, like])
     query += " ORDER BY id DESC LIMIT ?"
     params.append(limit)
     rows = conn.execute(query, params).fetchall()
